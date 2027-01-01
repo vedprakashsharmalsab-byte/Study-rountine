@@ -239,7 +239,7 @@ export async function getFallbackLocation(): Promise<ResolvedLocation> {
   }
 
   // If user previously enrolled or entered their location (e.g. "Bissu, Churu" or "Churu, Rajasthan")
-  if (!cachedVillage && (cachedLocation.toLowerCase().includes("b issu") || cachedLocation.toLowerCase().includes("bissau") || cachedLocation.toLowerCase().includes("bissu"))) {
+  if (!cachedVillage && (cachedLocation.toLowerCase().includes("bissu") || cachedLocation.toLowerCase().includes("bissau"))) {
     cachedVillage = "Bissu";
   }
   if (!cachedDistrict && cachedLocation.toLowerCase().includes("churu")) {
@@ -290,20 +290,19 @@ export async function getFallbackLocation(): Promise<ResolvedLocation> {
         }
       }
     } catch {
-      // 3. Fallback to ip-api.com
+      // 3. Fallback to geojs.io (HTTPS-enabled free GeoIP)
       try {
-        const res = await fetch("https://ip-api.com/json/?fields=status,country,regionName,city,district,zip,lat,lon,isp,org,query", { signal: AbortSignal.timeout(3500) });
+        const res = await fetch("https://get.geojs.io/v1/ip/geo.json", { signal: AbortSignal.timeout(3500) });
         if (res.ok) {
           const data = await res.json();
-          if (data && data.status === "success") {
-            rawIp = data.query || "";
+          if (data && data.ip) {
+            rawIp = data.ip || "";
             rawCity = data.city || "";
-            rawRegion = data.regionName || "";
+            rawRegion = data.region || "";
             rawCountry = data.country || "India";
-            rawIsp = data.isp || data.org || "Broadband";
-            rawZip = data.zip || null;
-            rawLat = data.lat ? String(data.lat) : null;
-            rawLon = data.lon ? String(data.lon) : null;
+            rawIsp = data.organization_name || "Broadband";
+            rawLat = data.latitude ? String(data.latitude) : null;
+            rawLon = data.longitude ? String(data.longitude) : null;
           }
         }
       } catch {}

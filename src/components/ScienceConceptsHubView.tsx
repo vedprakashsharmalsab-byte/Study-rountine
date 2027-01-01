@@ -337,11 +337,12 @@ export default function ScienceConceptsHubView({
   );
 
   const narration = useSpeechNarration();
+  const { stop: stopNarration } = narration;
 
   // Stop narration if chapter switches
   useEffect(() => {
-    narration.stop();
-  }, [currentChNo]);
+    stopNarration();
+  }, [currentChNo, stopNarration]);
 
   const currentMeta = useMemo(() => CHAPTER_LIST.find((c) => c.no === currentChNo) || CHAPTER_LIST[0], [currentChNo]);
 

@@ -268,32 +268,15 @@ export default function AreteLeaderboard({
     syncDatabaseLedger(true);
   }, [syncDatabaseLedger]);
 
-  // Global Reset function to set every user detail to 0
-  const handleResetAllToZero = async () => {
+  // Clear only local leaderboard cache (never wipe global server analytics from student UI)
+  const handleResetLocalCache = () => {
     if (typeof window !== "undefined") {
-      const ok = window.confirm("Reset all user details, old sessions, and XP to 0 for a complete clean start?");
+      const ok = window.confirm("Clear your local cached leaderboard entries and refresh from server?");
       if (!ok) return;
+      localStorage.removeItem("arete_cbse_student_ledger");
     }
     areteAudio.play("click");
-    setIsSyncing(true);
-    try {
-      await fetch("/api/analytics", { method: "DELETE" });
-      if (typeof window !== "undefined") {
-        localStorage.removeItem("arete_cbse_student_ledger");
-        localStorage.removeItem("arete_student_visits");
-        localStorage.setItem("cbse10_lsa_streak_v5", "0");
-        localStorage.removeItem("cbse10_lsa_completed_topics_v5");
-        localStorage.removeItem("cbse10_lsa_focus_mins_v5");
-        localStorage.removeItem("cbse10_lsa_mastered_fc_v5");
-        localStorage.removeItem("cbse10_lsa_correct_mcqs_v5");
-      }
-      setDbUsers([]);
-      await syncDatabaseLedger(true);
-    } catch (err) {
-      console.error("Reset error:", err);
-    } finally {
-      setIsSyncing(false);
-    }
+    syncDatabaseLedger(false);
   };
 
   // Combine dynamic database users & current user (all starting clean from 0)
@@ -450,17 +433,17 @@ export default function AreteLeaderboard({
 
           <button
             type="button"
-            onClick={handleResetAllToZero}
+            onClick={handleResetLocalCache}
             disabled={isSyncing}
             className={`text-[10px] font-mono font-bold flex items-center gap-1 px-2.5 py-1 rounded-xl border transition-all cursor-pointer ${
               isDark
-                ? "bg-rose-500/10 hover:bg-rose-500/20 border-rose-500/30 text-rose-300"
-                : "bg-rose-50 hover:bg-rose-100 border-rose-300 text-rose-900"
+                ? "bg-white/5 hover:bg-white/10 border-white/15 text-slate-300"
+                : "bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-700"
             }`}
-            title="Wipe old database & local sessions to 0"
+            title="Clear local leaderboard cache and refresh"
           >
             <RotateCcw className="w-3 h-3" />
-            <span>Reset to 0</span>
+            <span>Refresh Cache</span>
           </button>
 
           <span className="text-[10px] font-bold opacity-60 hidden sm:inline">

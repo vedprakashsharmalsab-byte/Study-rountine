@@ -25,7 +25,7 @@ interface Class10ExamCountdownProps {
   collapsible?: boolean;
 }
 
-const TIMEZONE_LABEL = "Asia/Kolkata (IST â€¢ UTC+05:30)";
+const TIMEZONE_LABEL = "Asia/Kolkata (IST • UTC+05:30)";
 
 export interface CountdownBreakdown {
   days: number;
@@ -196,7 +196,7 @@ export const Class10ExamCountdown = memo(function Class10ExamCountdown({
   const activeCountdown = activeTarget === "oct_milestone" ? octCountdown : febCountdown;
   const activeDateTitle = activeTarget === "oct_milestone" ? octLabel : "1 February 2027";
   const activeMilestoneLabel = activeTarget === "oct_milestone" 
-    ? "Pre-Board Phase 1 â€¢ Test Series II" 
+    ? "Pre-Board Phase 1 • Test Series II" 
     : "Official CBSE Class 10 Board Exams";
 
   // Preparedness completion estimate relative to start of Class 10 academic session (April 1, 2026)
@@ -269,7 +269,7 @@ export const Class10ExamCountdown = memo(function Class10ExamCountdown({
     );
   }
 
-  // HERO COUNTDOWN VIEW â€” DUAL TARGETS WITH SMART THINKING & REAL-TIME PROGRESS
+  // HERO COUNTDOWN VIEW — DUAL TARGETS WITH SMART THINKING & REAL-TIME PROGRESS
   return (
     <section
       aria-label="Class 10 Dual Exam Countdown"

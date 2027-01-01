@@ -14,6 +14,12 @@ export async function POST(req: NextRequest) {
 
     // Sanitize text length per request (limit to ~3000 chars for fast response)
     const truncatedText = text.slice(0, 3000).trim();
+    if (!truncatedText) {
+      return NextResponse.json({ error: "Text parameter cannot be empty" }, { status: 400 });
+    }
+
+    const safeRate = typeof rate === "number" && Number.isFinite(rate) ? Math.min(2.0, Math.max(0.5, rate)) : 1.0;
+    const safePitch = typeof pitch === "number" && Number.isFinite(pitch) ? Math.min(50, Math.max(-50, Math.round(pitch))) : 0;
 
     const tts = new MsEdgeTTS();
     // Default to Studio MP3 format (24kHz 96kbps mono - ultra clear, compact file size)
@@ -21,14 +27,14 @@ export async function POST(req: NextRequest) {
 
     // Calculate rate & pitch options
     let rateOption: string | undefined = undefined;
-    if (rate !== 1.0) {
-      const pct = Math.round((rate - 1.0) * 100);
+    if (safeRate !== 1.0) {
+      const pct = Math.round((safeRate - 1.0) * 100);
       rateOption = pct >= 0 ? `+${pct}%` : `${pct}%`;
     }
 
     let pitchOption: string | undefined = undefined;
-    if (pitch !== 0) {
-      pitchOption = pitch >= 0 ? `+${pitch}Hz` : `${pitch}Hz`;
+    if (safePitch !== 0) {
+      pitchOption = safePitch >= 0 ? `+${safePitch}Hz` : `${safePitch}Hz`;
     }
 
     const { audioStream } = tts.toStream(truncatedText, {

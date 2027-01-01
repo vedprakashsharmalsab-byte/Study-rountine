@@ -102,10 +102,11 @@ export function useSpeechNarration() {
   const isPausedRef = useRef<boolean>(false);
   const audioContextRef = useRef<AudioContext | null>(null);
   const currentAudioRef = useRef<HTMLAudioElement | null>(null);
-  const preloadedAudioRef = useRef<{ index: number; audio: HTMLAudioElement; url: string } | null>(null);
+  const preloadedAudioRef = useRef<{ index: number; url: string } | null>(null);
   const activeBlobUrlRef = useRef<string | null>(null);
   const keepAliveIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const pauseTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const playNextChunkRef = useRef<() => void>(() => {});
 
   // 1. Discover local browser voices as fallback
   useEffect(() => {
@@ -235,8 +236,7 @@ export function useSpeechNarration() {
         if (!res.ok) return;
         const blob = await res.blob();
         const url = URL.createObjectURL(blob);
-        const audio = new Audio(url);
-        preloadedAudioRef.current = { index: chunkIdx, audio, url };
+        preloadedAudioRef.current = { index: chunkIdx, url };
       } catch (err) {
         // Preload failure is silent; next chunk will fetch on demand
       }
@@ -270,13 +270,14 @@ export function useSpeechNarration() {
         let audio: HTMLAudioElement;
 
         // Check if preloaded
-        if (
-          preloadedAudioRef.current &&
-          preloadedAudioRef.current.index === currentIdx
-        ) {
-          audio = preloadedAudioRef.current.audio;
-          activeBlobUrlRef.current = preloadedAudioRef.current.url;
+        const preloaded = preloadedAudioRef.current;
+        if (preloaded && preloaded.index === currentIdx) {
+          if (activeBlobUrlRef.current) {
+            URL.revokeObjectURL(activeBlobUrlRef.current);
+          }
+          activeBlobUrlRef.current = preloaded.url;
           preloadedAudioRef.current = null;
+          audio = new Audio(preloaded.url);
         } else {
           // Fetch on demand
           const res = await fetch("/api/tts", {
@@ -299,10 +300,30 @@ export function useSpeechNarration() {
           activeBlobUrlRef.current = url;
         }
 
+        const configureAndPlay = (el: HTMLAudioElement) => {
+          el.playbackRate = playbackRate;
+          el.volume = Math.min(1.0, volume);
+          el.onended = () => {
+            if (isPlayingRef.current && !isPausedRef.current) {
+              chunkIndexRef.current += 1;
+              const pauseMs = getTeacherPauseDuration(chunkText);
+              pauseTimerRef.current = setTimeout(() => {
+                playNextChunkRef.current();
+              }, pauseMs);
+            }
+          };
+          el.onerror = (e) => {
+            console.warn("Studio audio error, advancing to next chunk:", e);
+            if (isPlayingRef.current && !isPausedRef.current) {
+              chunkIndexRef.current += 1;
+              playNextChunkRef.current();
+            }
+          };
+          return el.play();
+        };
+
         setIsLoadingAudio(false);
         currentAudioRef.current = audio;
-        audio.playbackRate = playbackRate;
-        audio.volume = Math.min(1.0, volume);
 
         // Pre-fetch following chunk in background
         const nextIdx = currentIdx + 1;
@@ -315,25 +336,7 @@ export function useSpeechNarration() {
           );
         }
 
-        audio.onended = () => {
-          if (isPlayingRef.current && !isPausedRef.current) {
-            chunkIndexRef.current += 1;
-            const pauseMs = getTeacherPauseDuration(chunkText);
-            pauseTimerRef.current = setTimeout(() => {
-              playNextChunk();
-            }, pauseMs);
-          }
-        };
-
-        audio.onerror = (e) => {
-          console.warn("Studio audio error, advancing to next chunk:", e);
-          if (isPlayingRef.current && !isPausedRef.current) {
-            chunkIndexRef.current += 1;
-            playNextChunk();
-          }
-        };
-
-        await audio.play();
+        await configureAndPlay(audio);
         return;
       } catch (err) {
         console.warn("Studio Neural API unreachable, falling back to local speech:", err);
@@ -379,7 +382,7 @@ export function useSpeechNarration() {
           chunkIndexRef.current += 1;
           const pauseMs = getTeacherPauseDuration(chunkText);
           pauseTimerRef.current = setTimeout(() => {
-            playNextChunk();
+            playNextChunkRef.current();
           }, pauseMs);
         }
       };
@@ -390,13 +393,23 @@ export function useSpeechNarration() {
         }
         if (isPlayingRef.current && !isPausedRef.current) {
           chunkIndexRef.current += 1;
-          playNextChunk();
+          playNextChunkRef.current();
         }
       };
 
       window.speechSynthesis.speak(utterance);
     }
   }, [selectedVoiceId, voices, playbackRate, volume, stop, prefetchChunk]);
+
+  useEffect(() => {
+    playNextChunkRef.current = playNextChunk;
+  }, [playNextChunk]);
+
+  useEffect(() => {
+    return () => {
+      stop();
+    };
+  }, [stop]);
 
   // Main Speak function
   const speak = useCallback(
@@ -451,14 +464,14 @@ export function useSpeechNarration() {
     isPausedRef.current = false;
     setIsPaused(false);
 
-    if (currentAudioRef.current) {
+    if (currentAudioRef.current && currentAudioRef.current.paused && !currentAudioRef.current.ended) {
       currentAudioRef.current.play();
-    } else if (typeof window !== "undefined" && "speechSynthesis" in window) {
+    } else if (typeof window !== "undefined" && "speechSynthesis" in window && window.speechSynthesis.paused) {
       window.speechSynthesis.resume();
     } else {
-      playNextChunk();
+      playNextChunkRef.current();
     }
-  }, [playNextChunk]);
+  }, []);
 
   // Rate change
   const changeRate = useCallback((newRate: number) => {

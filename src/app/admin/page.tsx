@@ -49,12 +49,7 @@ import {
 } from "lucide-react";
 import { CBSE_SUBJECTS } from "@/data/cbseData";
 
-// Admin Authentication Config
-// Credentials are read from NEXT_PUBLIC_ env vars set in Vercel dashboard.
-// Fallback values are used only in local dev (never commit real creds to source).
-const ADMIN_EMAIL = process.env.NEXT_PUBLIC_ADMIN_EMAIL || "sarthaksharma.churu@gmail.com";
-const ADMIN_PASS  = process.env.NEXT_PUBLIC_ADMIN_PASS  || "776847683";
-const ADMIN_SESSION_KEY    = "cbse_admin_auth_session";
+// Admin Authentication Config — verified server-side via /api/admin/auth
 const BROADCAST_STORAGE_KEY = "cbse_admin_broadcast";
 
 interface BroadcastMessage {
@@ -267,6 +262,25 @@ export default function AdminPage() {
   const [mistakeSubjectFilter, setMistakeSubjectFilter] = useState<string>("all");
   const [mistakeSearch, setMistakeSearch] = useState<string>("");
 
+  // Live System Diagnostics & Admin Feedback Toast
+  const [healthStatus, setHealthStatus] = useState<{
+    ok: boolean;
+    mode: string;
+    message?: string;
+    error?: string;
+    latencyMs?: number;
+    checkedAt?: string;
+  } | null>(null);
+  const [isCheckingHealth, setIsCheckingHealth] = useState<boolean>(false);
+  const [adminToast, setAdminToast] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  const showAdminToast = useCallback((type: "success" | "error", text: string) => {
+    setAdminToast({ type, text });
+    setTimeout(() => {
+      setAdminToast((prev) => (prev?.text === text ? null : prev));
+    }, 4000);
+  }, []);
+
   // Sound Synthesizer for Admin Interactions using ARETE audio singleton
   const playSound = (type: "login" | "error" | "click" | "success") => {
     if (type === "login") {
@@ -276,24 +290,28 @@ export default function AdminPage() {
     }
   };
 
-  // Check saved session on mount
+  // Check saved session on mount via server-side HttpOnly cookie
   useEffect(() => {
-    try {
-      const session = localStorage.getItem(ADMIN_SESSION_KEY);
-      if (session) {
-        const parsed = JSON.parse(session);
-        if (parsed.email === ADMIN_EMAIL && parsed.authenticated) {
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/admin/auth", { cache: "no-store" });
+        const data = await res.json();
+        if (active && data?.ok && data?.authenticated) {
           setIsAuthenticated(true);
         }
+      } catch {
+      } finally {
+        try {
+          const savedBroadcasts = localStorage.getItem(BROADCAST_STORAGE_KEY);
+          if (savedBroadcasts) {
+            setBroadcasts(JSON.parse(savedBroadcasts));
+          }
+        } catch {}
+        if (active) setIsCheckingAuth(false);
       }
-      const savedBroadcasts = localStorage.getItem(BROADCAST_STORAGE_KEY);
-      if (savedBroadcasts) {
-        setBroadcasts(JSON.parse(savedBroadcasts));
-      }
-    } catch {
-    } finally {
-      setIsCheckingAuth(false);
-    }
+    })();
+    return () => { active = false; };
   }, []);
 
   // Fetch Live Analytics
@@ -330,11 +348,40 @@ export default function AdminPage() {
     }
   }, []);
 
+  // Fetch Real System Health Diagnostics
+  const fetchHealth = useCallback(async () => {
+    setIsCheckingHealth(true);
+    const start = performance.now();
+    try {
+      const res = await fetch("/api/health", { cache: "no-store" });
+      const data = await res.json();
+      const latencyMs = Math.round(performance.now() - start);
+      setHealthStatus({
+        ok: Boolean(data?.ok),
+        mode: data?.mode || (data?.ok ? "connected" : "offline-localstorage"),
+        message: data?.message,
+        error: data?.error,
+        latencyMs,
+        checkedAt: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+      });
+    } catch (err: any) {
+      setHealthStatus({
+        ok: false,
+        mode: "unreachable",
+        error: err?.message || "Health endpoint unreachable",
+        checkedAt: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+      });
+    } finally {
+      setIsCheckingHealth(false);
+    }
+  }, []);
+
   // Poll analytics and telemetry when authenticated
   useEffect(() => {
     if (!isAuthenticated) return;
     fetchAnalytics();
     fetchMistakes();
+    fetchHealth();
 
     if (!isLivePolling) return;
     const interval = setInterval(() => {
@@ -345,45 +392,45 @@ export default function AdminPage() {
     }, 6000);
 
     return () => clearInterval(interval);
-  }, [isAuthenticated, isLivePolling, fetchAnalytics, fetchMistakes, activeTab]);
+  }, [isAuthenticated, isLivePolling, fetchAnalytics, fetchMistakes, fetchHealth, activeTab]);
 
   // Handle Login
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError("");
     setIsLoggingIn(true);
 
-    setTimeout(() => {
-      const cleanEmail = emailInput.trim().toLowerCase();
-      const cleanPass = passwordInput.trim();
-
-      if (cleanEmail === ADMIN_EMAIL.toLowerCase() && cleanPass === ADMIN_PASS) {
+    try {
+      const res = await fetch("/api/admin/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: emailInput.trim(),
+          password: passwordInput.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data?.ok && data?.authenticated) {
         playSound("login");
         setIsAuthenticated(true);
-        try {
-          localStorage.setItem(
-            ADMIN_SESSION_KEY,
-            JSON.stringify({
-              email: ADMIN_EMAIL,
-              authenticated: true,
-              timestamp: new Date().toISOString()
-            })
-          );
-        } catch {}
       } else {
         playSound("error");
-        setLoginError("Access Denied: Invalid authorization credentials.");
+        setLoginError(data?.error || "Access Denied: Invalid authorization credentials.");
       }
+    } catch {
+      playSound("error");
+      setLoginError("Unable to reach authentication server.");
+    } finally {
       setIsLoggingIn(false);
-    }, 400);
+    }
   };
 
   // Handle Logout
-  const handleLogout = () => {
+  const handleLogout = async () => {
     playSound("click");
     setIsAuthenticated(false);
     try {
-      localStorage.removeItem(ADMIN_SESSION_KEY);
+      await fetch("/api/admin/auth", { method: "DELETE" });
     } catch {}
   };
 
@@ -393,11 +440,18 @@ export default function AdminPage() {
     try {
       const res = await fetch("/api/analytics", { method: "DELETE" });
       const data = await res.json();
-      if (data.ok) {
+      if (res.ok && data.ok) {
         playSound("success");
+        showAdminToast("success", "Visitor analytics purged.");
         fetchAnalytics();
+      } else {
+        playSound("error");
+        showAdminToast("error", data?.error || "Failed to purge analytics.");
       }
-    } catch {}
+    } catch (err: any) {
+      playSound("error");
+      showAdminToast("error", err?.message || "Failed to purge analytics.");
+    }
   };
 
   // Export Analytics to CSV
@@ -527,12 +581,18 @@ export default function AdminPage() {
     try {
       const res = await fetch(`/api/mistakes?id=${encodeURIComponent(id)}`, { method: "DELETE" });
       const data = await res.json();
-      if (data.ok) {
+      if (res.ok && data.ok) {
         playSound("success");
         setMistakeLogsList((prev) => prev.filter((m) => m.id !== id));
+        showAdminToast("success", "Mistake record removed.");
+      } else {
+        playSound("error");
+        showAdminToast("error", data?.error || "Failed to delete mistake record.");
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("Failed to delete mistake log:", err);
+      playSound("error");
+      showAdminToast("error", err?.message || "Failed to delete mistake record.");
     }
   };
 
@@ -543,12 +603,18 @@ export default function AdminPage() {
     try {
       const res = await fetch("/api/mistakes?all=true", { method: "DELETE" });
       const data = await res.json();
-      if (data.ok) {
+      if (res.ok && data.ok) {
         playSound("success");
         setMistakeLogsList([]);
+        showAdminToast("success", "All mistake telemetry purged.");
+      } else {
+        playSound("error");
+        showAdminToast("error", data?.error || "Failed to clear mistake logs.");
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("Failed to clear mistake logs:", err);
+      playSound("error");
+      showAdminToast("error", err?.message || "Failed to clear mistake logs.");
     }
   };
 
@@ -925,13 +991,32 @@ export default function AdminPage() {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            {/* Return to Student Portal */}
+            <Link
+              href="/"
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 ${
+                isDark
+                  ? "bg-white/5 border-white/10 text-slate-300 hover:text-white hover:bg-white/10"
+                  : "bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200"
+              }`}
+              title="Open Student Command Center"
+            >
+              <span>←</span>
+              <span className="hidden md:inline">Student Portal</span>
+            </Link>
+
             {/* Live Polling Beacon */}
             <button
+              type="button"
               onClick={() => setIsLivePolling(!isLivePolling)}
               className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold border transition-all flex items-center gap-2 cursor-pointer ${
                 isLivePolling
-                  ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-400"
-                  : "bg-white/5 border-white/10 text-slate-400"
+                  ? isDark
+                    ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-400"
+                    : "bg-emerald-50 border-emerald-300 text-emerald-700"
+                  : isDark
+                  ? "bg-white/5 border-white/10 text-slate-400"
+                  : "bg-slate-100 border-slate-200 text-slate-600"
               }`}
               title="Toggle Live Polling (Every 6s)"
             >
@@ -941,6 +1026,7 @@ export default function AdminPage() {
 
             {/* Manual Refresh */}
             <button
+              type="button"
               onClick={() => {
                 playSound("click");
                 fetchAnalytics();
@@ -956,6 +1042,7 @@ export default function AdminPage() {
 
             {/* Theme Toggle */}
             <button
+              type="button"
               onClick={() => setIsDark(!isDark)}
               className={`p-2 rounded-xl border text-xs cursor-pointer ${
                 isDark ? "bg-white/5 border-white/10 text-slate-300" : "bg-white border-slate-200 text-slate-700"
@@ -967,8 +1054,13 @@ export default function AdminPage() {
 
             {/* Logout */}
             <button
+              type="button"
               onClick={handleLogout}
-              className="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30 flex items-center gap-1.5 transition-all cursor-pointer"
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition-all cursor-pointer ${
+                isDark
+                  ? "bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border-rose-500/30"
+                  : "bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-300"
+              }`}
             >
               <LogOut className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Lock Gate</span>
@@ -977,7 +1069,9 @@ export default function AdminPage() {
         </div>
 
         {/* Navigation Tabs */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-1 overflow-x-auto pb-2 pt-1 border-t border-white/5">
+        <div className={`max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-1 overflow-x-auto pb-2 pt-1 border-t ${
+          isDark ? "border-white/5" : "border-slate-200/80"
+        }`}>
           {[
             { id: "analytics", label: "Unique Students & Live Traffic", icon: Users },
             { id: "broadcast", label: "Broadcast Announcements", icon: Radio },
@@ -1012,6 +1106,37 @@ export default function AdminPage() {
 
       {/* Main Content Body */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
+        {adminToast && (
+          <div
+            role="status"
+            className={`p-3.5 rounded-2xl border text-xs font-bold flex items-center justify-between gap-3 animate-fade-in ${
+              adminToast.type === "success"
+                ? isDark
+                  ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-300"
+                  : "bg-emerald-50 border-emerald-300 text-emerald-800"
+                : isDark
+                ? "bg-rose-500/15 border-rose-500/30 text-rose-300"
+                : "bg-rose-50 border-rose-300 text-rose-800"
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              {adminToast.type === "success" ? (
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+              ) : (
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+              )}
+              <span>{adminToast.text}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAdminToast(null)}
+              className="p-1 rounded-lg hover:bg-black/10 cursor-pointer"
+              aria-label="Dismiss notification"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
         {/* ================================================================= */}
         {/* TAB 1: UNIQUE STUDENTS & LIVE TRAFFIC DASHBOARD (PRIMARY) */}
         {/* ================================================================= */}
@@ -2204,7 +2329,7 @@ export default function AdminPage() {
               <form onSubmit={handlePublishBroadcast} className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="sm:col-span-2 space-y-1.5">
-                    <label className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-300">
+                    <label className={`text-[11px] font-mono font-bold uppercase tracking-wider ${isDark ? "text-slate-300" : "text-slate-700"}`}>
                       Announcement Title
                     </label>
                     <input
@@ -2220,7 +2345,7 @@ export default function AdminPage() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-300">
+                    <label className={`text-[11px] font-mono font-bold uppercase tracking-wider ${isDark ? "text-slate-300" : "text-slate-700"}`}>
                       Alert Category
                     </label>
                     <select
@@ -2239,7 +2364,7 @@ export default function AdminPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-300">
+                  <label className={`text-[11px] font-mono font-bold uppercase tracking-wider ${isDark ? "text-slate-300" : "text-slate-700"}`}>
                     Message Body
                   </label>
                   <textarea
@@ -2280,13 +2405,15 @@ export default function AdminPage() {
                   <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className={`w-2 h-2 rounded-full ${b.active ? "bg-emerald-400 animate-pulse" : "bg-slate-600"}`} />
+                        <span className={`w-2 h-2 rounded-full ${b.active ? "bg-emerald-400 animate-pulse" : "bg-slate-500"}`} />
                         <span className="font-extrabold text-sm">{b.title}</span>
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/10 text-slate-300">
+                        <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
+                          isDark ? "bg-white/10 text-slate-300" : "bg-slate-100 text-slate-700"
+                        }`}>
                           {b.type.toUpperCase()}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-300">{b.message}</p>
+                      <p className={`text-xs ${isDark ? "text-slate-300" : "text-slate-700"}`}>{b.message}</p>
                       <div className="text-[10px] font-mono text-slate-500">
                         Published by {b.author} on {b.publishedAt}
                       </div>
@@ -2374,24 +2501,26 @@ export default function AdminPage() {
                     >
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/5 border border-white/10 text-slate-300">
+                          <span className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
+                            isDark ? "bg-white/5 border-white/10 text-slate-300" : "bg-slate-100 border-slate-200 text-slate-700"
+                          }`}>
                             {sub.name}
                           </span>
                           <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                             ch.examStatus === "partial_board"
-                              ? "bg-amber-500/20 text-amber-400 border border-amber-500/30"
+                              ? "bg-amber-500/20 text-amber-500 border border-amber-500/30"
                               : ch.examStatus === "periodic_test_only"
-                              ? "bg-sky-500/20 text-sky-400 border border-sky-500/30"
+                              ? "bg-sky-500/20 text-sky-500 border border-sky-500/30"
                               : ch.examStatus === "project_only"
-                              ? "bg-purple-500/20 text-purple-400 border border-purple-500/30"
-                              : "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                              ? "bg-purple-500/20 text-purple-500 border border-purple-500/30"
+                              : "bg-emerald-500/15 text-emerald-500 border border-emerald-500/30"
                           }`}>
                             {ch.examStatus === "partial_board" ? "⚠️ Partial Subtopics" : ch.examStatus === "periodic_test_only" ? "📋 Periodic Tests Only" : ch.examStatus === "project_only" ? "📝 Project Only" : "🎯 80M Board Core"}
                           </span>
                         </div>
-                        <h4 className="font-extrabold text-sm text-white">{ch.name}</h4>
+                        <h4 className={`font-extrabold text-sm ${isDark ? "text-white" : "text-slate-900"}`}>{ch.name}</h4>
                         {ch.syllabusNote && (
-                          <p className="text-xs text-slate-400 font-mono">{ch.syllabusNote}</p>
+                          <p className={`text-xs font-mono ${isDark ? "text-slate-400" : "text-slate-600"}`}>{ch.syllabusNote}</p>
                         )}
                       </div>
                       <span className="text-xs font-mono text-slate-400 shrink-0">
@@ -2498,7 +2627,7 @@ export default function AdminPage() {
                 <div className="w-12 h-12 mx-auto mb-3 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
                   <CheckCircle2 className="w-6 h-6" />
                 </div>
-                <h3 className="text-base font-bold text-white mb-1">
+                <h3 className={`text-base font-bold mb-1 ${isDark ? "text-white" : "text-slate-900"}`}>
                   {mistakeSearch || mistakeSubjectFilter !== "all"
                     ? "No pitfalls match current filter"
                     : "Zero Unresolved Student Pitfalls"}
@@ -2536,21 +2665,25 @@ export default function AdminPage() {
                       </div>
 
                       {log.question && (
-                        <p className="text-xs font-bold text-white break-words">
+                        <p className={`text-xs font-bold break-words ${isDark ? "text-white" : "text-slate-900"}`}>
                           Q: {log.question}
                         </p>
                       )}
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono">
                         {log.wrongAnswer && (
-                          <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 space-y-0.5">
-                            <span className="text-[10px] uppercase font-bold text-rose-400 block">❌ Student Blunder:</span>
+                          <div className={`p-2.5 rounded-xl border space-y-0.5 ${
+                            isDark ? "bg-rose-500/10 border-rose-500/20 text-rose-300" : "bg-rose-50 border-rose-200 text-rose-800"
+                          }`}>
+                            <span className={`text-[10px] uppercase font-bold block ${isDark ? "text-rose-400" : "text-rose-700"}`}>❌ Student Blunder:</span>
                             <div className="break-words">{log.wrongAnswer}</div>
                           </div>
                         )}
                         {log.correctAnswer && (
-                          <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 space-y-0.5">
-                            <span className="text-[10px] uppercase font-bold text-emerald-400 block">✓ Verified Correct:</span>
+                          <div className={`p-2.5 rounded-xl border space-y-0.5 ${
+                            isDark ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-300" : "bg-emerald-50 border-emerald-200 text-emerald-800"
+                          }`}>
+                            <span className={`text-[10px] uppercase font-bold block ${isDark ? "text-emerald-400" : "text-emerald-700"}`}>✓ Verified Correct:</span>
                             <div className="break-words">{log.correctAnswer}</div>
                           </div>
                         )}
@@ -2591,27 +2724,58 @@ export default function AdminPage() {
               <div className={`p-6 rounded-3xl border space-y-4 ${
                 isDark ? "bg-[#0b101c] border-white/10" : "bg-white border-slate-200 shadow-sm"
               }`}>
-                <div className="flex items-center gap-2.5">
-                  <Database className="w-5 h-5 text-teal-400" />
-                  <h3 className="text-base font-extrabold">Neon Postgres Connection</h3>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <Database className="w-5 h-5 text-teal-400" />
+                    <h3 className="text-base font-extrabold">Database &amp; Sync Vitals</h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSound("click");
+                      fetchHealth();
+                    }}
+                    disabled={isCheckingHealth}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center gap-1.5 cursor-pointer ${
+                      isDark ? "bg-white/5 border-white/10 text-slate-300 hover:text-white" : "bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200"
+                    }`}
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isCheckingHealth ? "animate-spin text-teal-400" : ""}`} />
+                    <span>{isCheckingHealth ? "Checking..." : "Test Connection"}</span>
+                  </button>
                 </div>
                 <div className="space-y-2 text-xs font-mono">
-                  <div className="flex justify-between py-1.5 border-b border-white/5">
-                    <span className="text-slate-400">Database Engine</span>
-                    <span className="text-teal-400 font-bold">Neon Lakebase PostgreSQL</span>
+                  <div className={`flex justify-between py-1.5 border-b ${isDark ? "border-white/5" : "border-slate-200"}`}>
+                    <span className="text-slate-400">Live Status</span>
+                    <span className={`font-bold ${healthStatus?.ok ? "text-emerald-400" : "text-amber-400"}`}>
+                      {healthStatus ? (healthStatus.ok ? "● Connected (PostgreSQL)" : `○ ${healthStatus.mode}`) : "Checking..."}
+                    </span>
                   </div>
-                  <div className="flex justify-between py-1.5 border-b border-white/5">
+                  <div className={`flex justify-between py-1.5 border-b ${isDark ? "border-white/5" : "border-slate-200"}`}>
+                    <span className="text-slate-400">API Latency</span>
+                    <span className="text-teal-400 font-bold">
+                      {healthStatus?.latencyMs !== undefined ? `${healthStatus.latencyMs} ms` : "—"}
+                    </span>
+                  </div>
+                  <div className={`flex justify-between py-1.5 border-b ${isDark ? "border-white/5" : "border-slate-200"}`}>
                     <span className="text-slate-400">Visitor Tracking Table</span>
-                    <span className="text-emerald-400 font-bold">visitor_events (Indexed)</span>
-                  </div>
-                  <div className="flex justify-between py-1.5 border-b border-white/5">
-                    <span className="text-slate-400">Deduplication Engine</span>
-                    <span className="text-emerald-400 font-bold">visitor_id Persistent Hash</span>
+                    <span className="text-emerald-400 font-bold">visitor_events (Upsert + Heartbeat)</span>
                   </div>
                   <div className="flex justify-between py-1.5">
-                    <span className="text-slate-400">Database URL</span>
-                    <span className="text-emerald-400 font-bold">Connected (.env.local)</span>
+                    <span className="text-slate-400">Last Checked</span>
+                    <span className={isDark ? "text-slate-300 font-bold" : "text-slate-700 font-bold"}>
+                      {healthStatus?.checkedAt || "Pending"}
+                    </span>
                   </div>
+                  {(healthStatus?.message || healthStatus?.error) && (
+                    <div className={`mt-2 p-2.5 rounded-xl border text-[11px] ${
+                      healthStatus.ok
+                        ? isDark ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-300" : "bg-emerald-50 border-emerald-200 text-emerald-800"
+                        : isDark ? "bg-amber-500/10 border-amber-500/20 text-amber-300" : "bg-amber-50 border-amber-200 text-amber-800"
+                    }`}>
+                      {healthStatus.error || healthStatus.message}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -2620,24 +2784,26 @@ export default function AdminPage() {
               }`}>
                 <div className="flex items-center gap-2.5">
                   <Cpu className="w-5 h-5 text-cyan-400" />
-                  <h3 className="text-base font-extrabold">Next.js 16 (Turbopack) Framework</h3>
+                  <h3 className="text-base font-extrabold">Application &amp; Auth Vitals</h3>
                 </div>
                 <div className="space-y-2 text-xs font-mono">
-                  <div className="flex justify-between py-1.5 border-b border-white/5">
-                    <span className="text-slate-400">Version</span>
+                  <div className={`flex justify-between py-1.5 border-b ${isDark ? "border-white/5" : "border-slate-200"}`}>
+                    <span className="text-slate-400">Framework</span>
                     <span className="text-cyan-400 font-bold">Next.js 16.2.6 (App Router)</span>
                   </div>
-                  <div className="flex justify-between py-1.5 border-b border-white/5">
-                    <span className="text-slate-400">TypeScript Typecheck</span>
-                    <span className="text-emerald-400 font-bold">0 Errors (Strict)</span>
+                  <div className={`flex justify-between py-1.5 border-b ${isDark ? "border-white/5" : "border-slate-200"}`}>
+                    <span className="text-slate-400">Admin Auth</span>
+                    <span className="text-emerald-400 font-bold">HMAC HttpOnly Cookie (/api/admin/auth)</span>
                   </div>
-                  <div className="flex justify-between py-1.5 border-b border-white/5">
+                  <div className={`flex justify-between py-1.5 border-b ${isDark ? "border-white/5" : "border-slate-200"}`}>
                     <span className="text-slate-400">Admin Secret Door</span>
                     <span className="text-emerald-400 font-bold">5-Tap Logo / Ctrl+Shift+Alt+A</span>
                   </div>
                   <div className="flex justify-between py-1.5">
-                    <span className="text-slate-400">Security Gate</span>
-                    <span className="text-emerald-400 font-bold">Zero-Leak Masked Gateway</span>
+                    <span className="text-slate-400">Last Telemetry Sync</span>
+                    <span className={isDark ? "text-slate-300 font-bold" : "text-slate-700 font-bold"}>
+                      {lastRefreshed || "Not synced yet"}
+                    </span>
                   </div>
                 </div>
               </div>

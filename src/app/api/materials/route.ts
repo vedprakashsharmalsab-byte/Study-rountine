@@ -74,13 +74,17 @@ export async function GET(request: NextRequest) {
     const readFile = searchParams.get("file");
 
     if (readFile) {
-      const sanitized = path.normalize(readFile).replace(/^(\.\.[\/\\])+/, "");
-      const targetFilePath = path.join(vaultPath, sanitized);
-      if (fs.existsSync(targetFilePath) && fs.statSync(targetFilePath).isFile()) {
+      const resolvedVault = path.resolve(vaultPath);
+      const targetFilePath = path.resolve(resolvedVault, readFile);
+      if (
+        targetFilePath.startsWith(resolvedVault + path.sep) &&
+        fs.existsSync(targetFilePath) &&
+        fs.statSync(targetFilePath).isFile()
+      ) {
         const content = fs.readFileSync(targetFilePath, "utf-8");
         return NextResponse.json({
           success: true,
-          relativePath: sanitized,
+          relativePath: path.relative(resolvedVault, targetFilePath).replace(/\\/g, "/"),
           content
         });
       }
@@ -119,7 +123,14 @@ export async function POST(request: NextRequest) {
     const safeFolder = folder.replace(/[^a-zA-Z0-9_\-\/]/g, "");
     const safeFilename = path.basename(filename).replace(/[^a-zA-Z0-9_\-\.]/g, "_");
     
-    const vaultPath = path.join(process.cwd(), "training-materials-vault", safeFolder);
+    const baseVault = path.resolve(process.cwd(), "training-materials-vault");
+    const vaultPath = path.resolve(baseVault, safeFolder);
+    if (!vaultPath.startsWith(baseVault + path.sep) && vaultPath !== baseVault) {
+      return NextResponse.json(
+        { success: false, error: "Invalid destination folder" },
+        { status: 400 }
+      );
+    }
     if (!fs.existsSync(vaultPath)) {
       fs.mkdirSync(vaultPath, { recursive: true });
     }

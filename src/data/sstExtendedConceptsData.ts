@@ -2012,7 +2012,7 @@ export const SST_EXTENDED_CONCEPTS: SSTConceptTopic[] = [
     mnemonicImages: [
       {
         title: "Sexual Division of Labour Matrix",
-        src: "/mnemonics/sst/civics_ch17_gender_labour.jpeg",
+        src: "/mnemonics/sst/pol_ch3_gender_religion_1.jpeg",
         description: "Unpaid Home Care vs Paid Outside Work -> Shift through Feminist Mobilisation."
       },
     ],
@@ -2082,7 +2082,7 @@ export const SST_EXTENDED_CONCEPTS: SSTConceptTopic[] = [
     mnemonicImages: [
       {
         title: "Women in Governance Timeline",
-        src: "/mnemonics/sst/civics_ch17_women_governance.jpeg",
+        src: "/mnemonics/sst/pol_ch3_gender_religion_1.jpeg",
         description: "73rd/74th Amendments (10 Lakh+ in Panchayats) -> 106th Amendment (33% in Parliament & Assemblies)."
       },
     ],
@@ -2154,7 +2154,7 @@ export const SST_EXTENDED_CONCEPTS: SSTConceptTopic[] = [
     mnemonicImages: [
       {
         title: "Three Perspectives on Religion & Politics",
-        src: "/mnemonics/sst/civics_ch17_religion_politics.jpeg",
+        src: "/mnemonics/sst/pol_ch3_gender_religion_1.jpeg",
         description: "Gandhi (Moral Ethics) | Human Rights (Minority Protection) | Women's Movement (Family Law Reform)."
       },
     ],
@@ -2224,7 +2224,7 @@ export const SST_EXTENDED_CONCEPTS: SSTConceptTopic[] = [
     mnemonicImages: [
       {
         title: "Four Faces of Communalism",
-        src: "/mnemonics/sst/civics_ch17_communalism_forms.jpeg",
+        src: "/mnemonics/sst/pol_ch3_gender_religion_2.jpeg",
         description: "Prejudice -> Hegemony Quest -> Electoral Mobilization -> Riots & Violence."
       },
     ],
@@ -2296,7 +2296,7 @@ export const SST_EXTENDED_CONCEPTS: SSTConceptTopic[] = [
     mnemonicImages: [
       {
         title: "Four Pillars of Indian Secularism",
-        src: "/mnemonics/sst/civics_ch17_secularism_pillars.jpeg",
+        src: "/mnemonics/sst/pol_ch3_gender_religion_2.jpeg",
         description: "No Official Religion | Freedom Articles 25-28 | Anti-Discrimination Article 15 | Social Reform Article 17."
       },
     ],
@@ -2370,7 +2370,7 @@ export const SST_EXTENDED_CONCEPTS: SSTConceptTopic[] = [
     mnemonicImages: [
       {
         title: "Caste-Politics Interplay",
-        src: "/mnemonics/sst/civics_ch17_caste_politics.jpeg",
+        src: "/mnemonics/sst/pol_ch3_gender_religion_2.jpeg",
         description: "Caste in Politics (Selection, Appeals) <---> Politics in Caste (Sub-castes merge, Backward/Forward coalitions)."
       },
     ],
@@ -2449,7 +2449,7 @@ export const SST_EXTENDED_CONCEPTS: SSTConceptTopic[] = [
     mnemonicImages: [
       {
         title: "Party Anatomy & The Party-less Chaos",
-        src: "/mnemonics/sst/civics_ch18_party_necessity.jpeg",
+        src: "/mnemonics/sst/pol_ch4_political_parties_1.jpeg",
         description: "3 Pillars (Leaders, Active Members, Followers) vs Chaos of 543 Disconnected Independent MPs."
       },
     ],
@@ -2519,7 +2519,7 @@ export const SST_EXTENDED_CONCEPTS: SSTConceptTopic[] = [
     mnemonicImages: [
       {
         title: "7 Gears of Democratic Governance",
-        src: "/mnemonics/sst/civics_ch18_seven_functions.jpeg",
+        src: "/mnemonics/sst/pol_ch4_political_parties_1.jpeg",
         description: "Contest -> Policies -> Lawmaking -> Government -> Opposition -> Public Opinion -> Welfare Access."
       },
     ],
@@ -2600,7 +2600,7 @@ export const SST_EXTENDED_CONCEPTS: SSTConceptTopic[] = [
     mnemonicImages: [
       {
         title: "Three Party System Models",
-        src: "/mnemonics/sst/civics_ch18_party_systems.jpeg",
+        src: "/mnemonics/sst/pol_ch4_political_parties_1.jpeg",
         description: "One-Party (Monopoly/China) | Two-Party (Duopoly/USA-UK) | Multi-Party (Pluralist/India)."
       },
     ],
@@ -2674,7 +2674,7 @@ export const SST_EXTENDED_CONCEPTS: SSTConceptTopic[] = [
     mnemonicImages: [
       {
         title: "ECI Recognition Formula",
-        src: "/mnemonics/sst/civics_ch18_party_criteria.jpeg",
+        src: "/mnemonics/sst/pol_ch4_political_parties_2.jpeg",
         description: "State: 6% Assembly Votes + 2 MLAs | National: 6% LS/4-State Votes + 4 MPs."
       },
     ],
@@ -2748,7 +2748,7 @@ export const SST_EXTENDED_CONCEPTS: SSTConceptTopic[] = [
     mnemonicImages: [
       {
         title: "Four Maladies of Political Parties",
-        src: "/mnemonics/sst/civics_ch18_four_challenges.jpeg",
+        src: "/mnemonics/sst/pol_ch4_political_parties_2.jpeg",
         description: "Autocracy Inside -> Family Dynasties -> Money/Criminals -> Copycat Ideologies."
       },
     ],
@@ -2824,7 +2824,7 @@ export const SST_EXTENDED_CONCEPTS: SSTConceptTopic[] = [
     mnemonicImages: [
       {
         title: "Three Enacted Reforms & Three Proposed Reforms",
-        src: "/mnemonics/sst/civics_ch18_reforms_matrix.jpeg",
+        src: "/mnemonics/sst/pol_ch4_political_parties_2.jpeg",
         description: "Enacted (Anti-Defection, SC Affidavit, EC Audits) vs Proposed (State Funding, Women Quota, Internal Law)."
       },
     ],
@@ -2901,7 +2901,7 @@ export const SST_EXTENDED_CONCEPTS: SSTConceptTopic[] = [
     mnemonicImages: [
       {
         title: "Five Pillars of Democratic Superiority",
-        src: "/mnemonics/sst/civics_ch19_five_strengths.jpeg",
+        src: "/mnemonics/sst/pol_ch5_outcomes_democracy_1.jpeg",
         description: "Equality -> Dignity -> Better Decisions -> Conflict Resolution -> Room for Correction."
       },
     ],
@@ -2975,7 +2975,7 @@ export const SST_EXTENDED_CONCEPTS: SSTConceptTopic[] = [
     mnemonicImages: [
       {
         title: "The Democratic Triad",
-        src: "/mnemonics/sst/civics_ch19_accountable_legitimate.jpeg",
+        src: "/mnemonics/sst/pol_ch5_outcomes_democracy_1.jpeg",
         description: "Accountable (Transparent Procedures) | Responsive (People's Needs) | Legitimate (People's Own Choice)."
       },
     ],
@@ -3047,7 +3047,7 @@ export const SST_EXTENDED_CONCEPTS: SSTConceptTopic[] = [
     mnemonicImages: [
       {
         title: "Economic Growth vs Human Freedom",
-        src: "/mnemonics/sst/civics_ch19_economic_growth.jpeg",
+        src: "/mnemonics/sst/pol_ch5_outcomes_democracy_1.jpeg",
         description: "Marginal GDP Lead of Dictatorships < Massive Superiority of Democracy in Human Dignity & Freedoms."
       },
     ],
@@ -3117,7 +3117,7 @@ export const SST_EXTENDED_CONCEPTS: SSTConceptTopic[] = [
     mnemonicImages: [
       {
         title: "The Democracy Paradox",
-        src: "/mnemonics/sst/civics_ch19_inequality_paradox.jpeg",
+        src: "/mnemonics/sst/pol_ch5_outcomes_democracy_2.jpeg",
         description: "Equal Political Vote (1 Person = 1 Vote) vs Unequal Economic Scale (Top 1% owns 50%+ Wealth)."
       },
     ],
@@ -3193,7 +3193,7 @@ export const SST_EXTENDED_CONCEPTS: SSTConceptTopic[] = [
     mnemonicImages: [
       {
         title: "Two Conditions for Peaceful Accommodation",
-        src: "/mnemonics/sst/civics_ch19_social_diversity.jpeg",
+        src: "/mnemonics/sst/pol_ch5_outcomes_democracy_2.jpeg",
         description: "Majority + Minority Collaboration | Majority Rule != Religious Community Dominance."
       },
     ],

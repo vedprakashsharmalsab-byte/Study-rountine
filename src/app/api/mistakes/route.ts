@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db, pool } from "@/db";
 import { mistakeLogs } from "@/db/schema";
 import { eq, desc } from "drizzle-orm";
+import { isAdminRequest } from "@/lib/adminAuth";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -36,6 +37,10 @@ export async function GET(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  if (!(await isAdminRequest())) {
+    return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  }
+
   const { searchParams } = new URL(request.url);
   const id = searchParams.get("id");
   const isAll = searchParams.get("all") === "true";

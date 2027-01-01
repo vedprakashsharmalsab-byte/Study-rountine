@@ -10,7 +10,10 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Chapter parameter is required" }, { status: 400 });
   }
 
-  const chapterId = parseInt(chapterStr);
+  const chapterId = parseInt(chapterStr, 10);
+  if (!Number.isFinite(chapterId) || chapterId < 1) {
+    return NextResponse.json({ error: "Invalid chapter parameter" }, { status: 400 });
+  }
   const questions = getChapterQuestions(chapterId, subject);
 
   return NextResponse.json({ questions, subject, chapterId });

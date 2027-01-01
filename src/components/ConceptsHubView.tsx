@@ -317,11 +317,12 @@ export default function ConceptsHubView({
   }, [activeMathChapterNo]);
 
   const mathNarration = useSpeechNarration();
+  const { stop: stopMathNarration } = mathNarration;
 
   // Stop narration if subject or chapter switches
   useEffect(() => {
-    mathNarration.stop();
-  }, [activeMathChapterNo, activeSubject]);
+    stopMathNarration();
+  }, [activeMathChapterNo, activeSubject, stopMathNarration]);
 
   const getMathChapterFullText = useCallback(() => {
     if (!activeMathChapter) return "";

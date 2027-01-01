@@ -132,7 +132,7 @@ export const TopHeaderStudyTimer = memo(function TopHeaderStudyTimer({
     return () => {
       if (interval) clearInterval(interval);
     };
-  }, [isRunning, selectedMinutes, isSoundEnabled, onAddXp, onPlaySound, onTimerComplete, onTriggerConfetti]);
+  }, [isRunning, selectedMinutes, isSoundEnabled, selectedStopAlarm, soundVolume, onAddXp, onPlaySound, onTimerComplete, onTriggerConfetti]);
 
   const toggleTimer = useCallback((e?: React.MouseEvent) => {
     if (e) e.stopPropagation();

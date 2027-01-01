@@ -470,7 +470,7 @@ export default function InteractiveGuidedTutorial({
     };
   }, [isOpen, updateTargetRect]);
 
-  const handleNext = () => {
+  const handleNext = useCallback(() => {
     if (isLastStep) {
       try {
         localStorage.setItem(TUTORIAL_STORAGE_KEY, "true");
@@ -482,13 +482,13 @@ export default function InteractiveGuidedTutorial({
     } else {
       setCurrentStepIndex((prev) => prev + 1);
     }
-  };
+  }, [isLastStep, setActiveTab, onTutorialComplete]);
 
-  const handlePrev = () => {
+  const handlePrev = useCallback(() => {
     if (currentStepIndex > 0) {
       setCurrentStepIndex((prev) => prev - 1);
     }
-  };
+  }, [currentStepIndex]);
 
   // Keyboard navigation
   useEffect(() => {
@@ -505,7 +505,7 @@ export default function InteractiveGuidedTutorial({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, currentStepIndex, isLastStep]);
+  }, [isOpen, currentStepIndex, handleNext, handlePrev]);
 
   if (!isMounted || !isOpen) return null;
 

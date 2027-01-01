@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, Moon, Sun, FlaskConical, Sparkles, Home, LayoutGrid } from "lucide-react";
 import ChemistryBasicsMasterView from "@/components/ChemistryBasicsMasterView";
 import AreteLogo from "@/components/AreteLogo";
+import { STORAGE_KEYS } from "@/lib/storage";
 
 export default function ChemistryBasicsPage() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
@@ -12,7 +13,7 @@ export default function ChemistryBasicsPage() {
 
   useEffect(() => {
     setMounted(true);
-    const savedTheme = localStorage.getItem("arete_theme");
+    const savedTheme = localStorage.getItem(STORAGE_KEYS.THEME) || localStorage.getItem("arete_theme");
     if (savedTheme === "light" || savedTheme === "dark") {
       setTheme(savedTheme);
     } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) {
@@ -23,7 +24,7 @@ export default function ChemistryBasicsPage() {
   const toggleTheme = () => {
     const nextTheme = theme === "dark" ? "light" : "dark";
     setTheme(nextTheme);
-    localStorage.setItem("arete_theme", nextTheme);
+    localStorage.setItem(STORAGE_KEYS.THEME, nextTheme);
   };
 
   const isDark = theme === "dark";
@@ -106,7 +107,7 @@ export default function ChemistryBasicsPage() {
         <ChemistryBasicsMasterView
           isDark={isDark}
           onNavigateToChapter={(chNo) => {
-            window.location.href = `/?tab=concepts&chapter=${chNo}`;
+            window.location.href = `/?tab=concepts&subject=science&chapter=${chNo}`;
           }}
         />
       </main>

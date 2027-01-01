@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db, pool } from "@/db";
 import { visitorEvents } from "@/db/schema";
 import { desc, eq, sql } from "drizzle-orm";
+import { isAdminRequest } from "@/lib/adminAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -275,7 +276,7 @@ export async function PATCH(req: Request) {
     if (pool && db) {
       await db
         .update(visitorEvents)
-        .set({ lastSeenAt: now, durationSeconds: sql`duration_seconds + 30` })
+        .set({ lastSeenAt: now, durationSeconds: sql`COALESCE(duration_seconds, 0) + 30` })
         .where(eq(visitorEvents.sessionId, sessionId));
     } else {
       // Update in-memory fallback
@@ -302,8 +303,8 @@ export async function GET(req: Request) {
   try {
     const url = new URL(req.url);
     const isAll = url.searchParams.get("all") === "true";
-    const pageParam  = parseInt(url.searchParams.get("page")  || "1",  10);
-    const limitParam = parseInt(url.searchParams.get("limit") || (isAll ? "10000" : "50"), 10);
+    const pageParam  = Math.max(1, parseInt(url.searchParams.get("page")  || "1",  10) || 1);
+    const limitParam = Math.min(10000, Math.max(1, parseInt(url.searchParams.get("limit") || (isAll ? "10000" : "50"), 10) || (isAll ? 10000 : 50)));
     const offset     = (pageParam - 1) * limitParam;
 
     let allEvents: any[] = [];
@@ -626,6 +627,7 @@ export async function GET(req: Request) {
         // Computed — convert Sets to serializable arrays
         subjectsStudied:  Array.from(s.subjectsStudied),
         chaptersStudied:  Array.from(s.chaptersStudied),
+        sessions:         s.sessions,
         totalStudyMinutes: Math.max(0, Math.round(s.totalDurationSeconds / 60)),
         daysSinceFirst,
         activeDaysCount,
@@ -747,6 +749,9 @@ export async function GET(req: Request) {
 // ---------------------------------------------------------------------------
 export async function DELETE() {
   try {
+    if (!(await isAdminRequest())) {
+      return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+    }
     if (pool) {
       await pool.query("TRUNCATE TABLE visitor_events");
     }
