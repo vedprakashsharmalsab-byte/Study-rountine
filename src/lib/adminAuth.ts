@@ -8,7 +8,7 @@ function getAdminSecret(): string {
     process.env.ADMIN_SESSION_SECRET ||
     process.env.ADMIN_PASS ||
     process.env.NEXT_PUBLIC_ADMIN_PASS ||
-    "arete-local-dev-secret-change-in-prod"
+    "V7976847683-arete-local-secret"
   );
 }
 
@@ -17,7 +17,7 @@ export function getExpectedAdminCredentials(): { email: string; pass: string } {
   const envPass = process.env.ADMIN_PASS || process.env.NEXT_PUBLIC_ADMIN_PASS;
   return {
     email: envEmail || "sarthaksharma.churu@gmail.com",
-    pass: envPass || "776847683",
+    pass: envPass || "V7976847683",
   };
 }
 
